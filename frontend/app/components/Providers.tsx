@@ -1,9 +1,19 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { AuthProvider } from "../context/AuthContext";
+import ThemeProvider from "../context/ThemeProvider";
+import { ToastProvider } from "../../components/ToastProvider";
 
 /**
- * Composes app-wide providers. Kept as a simple passthrough so importing it
- * from tests and the component tree stays stable.
+ * Composes app-wide client providers.
  */
 export function Providers({ children }: { children: ReactNode }) {
-  return <>{children}</>;
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <ToastProvider>{children}</ToastProvider>
+      </AuthProvider>
+    </ThemeProvider>
+  );
 }

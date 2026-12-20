@@ -290,6 +290,7 @@ export default function TradeDetailClient({ trade }: Props) {
    * derives from.
    */
   function failBuy(message: string) {
+    setStatus(trade.status);
     setBuyError(message);
     toastCtx?.error(message);
   }
@@ -548,7 +549,7 @@ export default function TradeDetailClient({ trade }: Props) {
       {/* CTA area */}
       <div className="mt-8 flex flex-col gap-3">
         {/* Buy button */}
-        {authed && isActive && !isSeller && (
+        {authed && (isActive || buying) && !isSeller && (
           <Button
             size="lg"
             variant="primary"

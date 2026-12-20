@@ -41,22 +41,25 @@ jest.mock("../../../lib/apiFetch", () => {
 // ToastProvider renders through a portal and auto-dismisses on a timer this
 // suite doesn't need to manage — assert directly against the ToastContext
 // consumer instead via a minimal stand-in provider.
-const toastError = jest.fn();
 jest.mock("../../../components/ToastProvider", () => {
   const React = require("react");
+  const toastError = jest.fn();
   const ToastContext = React.createContext({
     success: jest.fn(),
     error: toastError,
     info: jest.fn(),
     warning: jest.fn(),
   });
-  return { ToastContext };
+  return { ToastContext, __toastError: toastError };
 });
 
 import { apiFetch, ApiError } from "../../../lib/apiFetch";
 import TradeDetailClient from "./TradeDetailClient";
 
 const mockApiFetch = apiFetch as jest.MockedFunction<typeof apiFetch>;
+const toastError = jest.requireMock(
+  "../../../components/ToastProvider",
+).__toastError as jest.Mock;
 
 function makeTrade(overrides: Partial<TradeOffer> = {}): TradeOffer {
   return {
@@ -86,8 +89,12 @@ describe("TradeDetailClient optimistic buy (#612)", () => {
   it("rolls back the optimistic 'Locked' status and shows a toast when the buy request fails", async () => {
     // TradeDetailClient reads the user-facing message from `error.data.error`
     // (the server's JSON error body), not `error.message`.
-    mockApiFetch.mockRejectedValueOnce(
-      new ApiError("Conflict", 409, { error: "Trade already locked" })
+    let rejectBuy!: (reason: Error) => void;
+    mockApiFetch.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectBuy = reject;
+        }),
     );
 
     render(<TradeDetailClient trade={makeTrade()} />);
@@ -111,10 +118,15 @@ describe("TradeDetailClient optimistic buy (#612)", () => {
     // Optimistic transition: badge flips to "Locked" the instant the request
     // is in flight, before the (failing) response has come back.
     expect(screen.getByText("Locked")).toBeInTheDocument();
-    expect(buyButton).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /^buy /i }),
+    ).toBeDisabled();
 
     // The request now resolves (rejects) — status rolls back and a toast
     // fires.
+    await act(async () => {
+      rejectBuy(new ApiError("Conflict", 409, { error: "Trade already locked" }));
+    });
     await waitFor(() => expect(screen.getByText("Open")).toBeInTheDocument());
 
     expect(screen.queryByText("Locked")).not.toBeInTheDocument();
